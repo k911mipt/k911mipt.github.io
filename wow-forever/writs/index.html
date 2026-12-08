@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Ремесленные задания WoW Forever дешевле двух золотых. Цена задания и всех нужных предметов, сортировка по цене и группировка по зоне.">
+  <meta name="color-scheme" content="dark">
+  <title>Ремесленные задания дешевле 2з — WoW Forever</title>
+  <style>
+    :root { color-scheme: dark; --bg: #111715; --panel: #1a231f; --text: #edf1e9; --muted: #b4bfb4; --gold: #f0cc78; --line: #354238; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, sans-serif; }
+    main { max-width: 1080px; margin: auto; padding: 28px clamp(14px, 4vw, 36px) 48px; }
+    h1 { margin: .45em 0; color: var(--gold); font-size: clamp(29px, 5vw, 43px); line-height: 1.15; }
+    p { margin: 0 0 12px; }
+    a { color: var(--gold); text-underline-offset: 3px; }
+    a:focus-visible, input:focus-visible, .table-wrap:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+    small, .muted, footer { color: var(--muted); font-size: .88rem; }
+    small { display: block; }
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.2rem; margin: 20px 0 12px; }
+    label { cursor: pointer; }
+    label input { accent-color: var(--gold); margin-inline-end: 5px; }
+    .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
+    table { width: 100%; min-width: 710px; border-collapse: collapse; font-size: .94rem; }
+    th, td { padding: .6rem .8rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { background: var(--panel); color: var(--gold); }
+    .money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .total { color: var(--gold); font-weight: 700; }
+    .zone-heading th { border-top: 2px solid var(--line); background: #27342c; }
+    footer { margin-top: 20px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <a class="muted" href="../">← WoW Forever: аддоны и команды</a>
+      <h1>Ремесленные задания дешевле 2з</h1>
+      <p>Все ранги и зоны. Сумма — цена именного задания плюс стоимость всех предметов для сдачи.</p>
+      <p id="snapshot" class="muted">Загрузка сохранённых цен…</p>
+    </header>
+
+    <div class="controls">
+      <label><input id="group-by-location" type="checkbox" aria-controls="writs" disabled> Группировать по локации</label>
+      <span id="order" class="muted" aria-live="polite"></span>
+    </div>
+    <div id="results" class="table-wrap" role="region" aria-label="Таблица ремесленных заданий" tabindex="0" hidden>
+      <table id="writs" aria-label="Задания и цены">
+        <thead>
+          <tr>
+            <th scope="col">Задание и предмет</th>
+            <th scope="col">Ранг</th>
+            <th scope="col">Куда сдавать</th>
+            <th scope="col" class="money">Задание</th>
+            <th scope="col" class="money">Предметы</th>
+            <th scope="col" class="money">Сумма</th>
+          </tr>
+        </thead>
+      </table>
+    </div>
+    <p id="error" role="status" hidden>Не удалось загрузить таблицу. <a href="./data.json">Открыть файл данных</a>.</p>
+    <noscript><p>Для переключения группировки нужен JavaScript. <a href="./data.json">Открыть файл данных</a>.</p></noscript>
+    <footer><p>Цены из сохранения Auctionator, не из живого аукциона. Перед выкупом проверь наличие лотов и итог за всё требуемое количество.</p></footer>
+  </main>
+  <script>
+    const table = document.querySelector('#writs');
+    const group = document.querySelector('#group-by-location');
+    const order = document.querySelector('#order');
+    const collator = new Intl.Collator('ru');
+
+    function money(copper) {
+      const gold = Math.floor(copper / 10000);
+      const silver = Math.floor(copper / 100) % 100;
+      const coins = copper % 100;
+      return [gold ? `${gold}з` : '', silver ? `${silver}с` : '', coins ? `${coins}м` : ''].filter(Boolean).join(' ') || '0м';
+    }
+
+    function node(tag, value) {
+      const element = document.createElement(tag);
+      element.textContent = value;
+      return element;
+    }
+
+    function priceCell(amount, description, total = false) {
+      const cell = node('td', money(amount));
+      cell.className = total ? 'money total' : 'money';
+      if (description) cell.append(node('small', description));
+      return cell;
+    }
+
+    function rowFor(entry) {
+      const row = document.createElement('tr');
+      row.dataset.total = entry.total;
+      row.dataset.location = entry.location;
+      const item = node('td', '');
+      const writ = node('a', entry.item);
+      writ.href = `https://www.wowhead.com/forever/ru/item=${entry.writId}`;
+      const requested = node('a', `Предмет ×${entry.qty}`);
+      requested.href = `https://www.wowhead.com/forever/ru/item=${entry.itemId}`;
+      const details = node('small', '');
+      details.append(requested);
+      item.append(writ, details);
+
+      const place = node('td', entry.location);
+      const coords = Number.isFinite(entry.x) && Number.isFinite(entry.y)
+        ? ` · ${entry.x.toLocaleString('ru-RU')} / ${entry.y.toLocaleString('ru-RU')}` : '';
+      if (entry.npc || coords) place.append(node('small', (entry.npc || '') + coords));
+
+      row.append(item, node('td', entry.tier), place, priceCell(entry.writPrice),
+        priceCell(entry.qty * entry.unitPrice, entry.qty > 1 ? `${entry.qty} × ${money(entry.unitPrice)}` : ''),
+        priceCell(entry.total, null, true));
+      return row;
+    }
+
+    function render(entries) {
+      for (const body of [...table.tBodies]) body.remove();
+      if (!group.checked) {
+        const body = table.createTBody();
+        for (const entry of entries) body.append(rowFor(entry));
+        order.textContent = 'От меньшей суммы к большей';
+        return;
+      }
+
+      const zones = new Map();
+      for (const entry of entries) {
+        if (!zones.has(entry.location)) zones.set(entry.location, []);
+        zones.get(entry.location).push(entry);
+      }
+      for (const [location, rows] of [...zones].sort(([a], [b]) => collator.compare(a, b))) {
+        const body = table.createTBody();
+        const heading = node('th', `${location} · ${rows.length}`);
+        heading.colSpan = 6;
+        heading.scope = 'rowgroup';
+        const row = node('tr', '');
+        row.className = 'zone-heading';
+        row.append(heading);
+        body.append(row);
+        for (const entry of rows) body.append(rowFor(entry));
+      }
+      order.textContent = 'Внутри каждой локации — от меньшей суммы к большей';
+    }
+
+    async function init() {
+      const response = await fetch('./data.json', { cache: 'no-cache' });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = await response.json();
+      const entries = data.rows.sort((a, b) => a.total - b.total || collator.compare(a.item, b.item) || a.writId - b.writId);
+      const date = new Intl.DateTimeFormat('ru-RU', {
+        timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+      }).format(new Date(data.savedAt));
+      document.querySelector('#snapshot').textContent =
+        `${data.market} · сохранение ${date} МСК. Пар дешевле ${money(data.priceLimit)}: ${entries.length}. ` +
+        `Цены за день снимка на обе позиции: ${data.pricedCount} из ${data.candidateCount} заданий.`;
+      if (!entries.length) {
+        order.textContent = 'Пар дешевле лимита в этом сохранении нет.';
+        return;
+      }
+      group.disabled = false;
+      group.addEventListener('change', () => render(entries));
+      render(entries);
+      document.querySelector('#results').hidden = false;
+    }
+
+    init().catch(() => {
+      document.querySelector('#snapshot').textContent = 'Снимок цен не загружен.';
+      document.querySelector('#error').hidden = false;
+    });
+  </script>
+</body>
+</html>
