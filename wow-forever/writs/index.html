@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Ремесленные задания WoW Forever дешевле двух золотых: карты маршрутов, блоки закупки и цены.">
+  <meta name="description" content="Все именные ремесленные задания WoW Forever: цены, стоимость репутации после возврата из кошелька и маршруты для Орды.">
   <meta name="color-scheme" content="dark">
-  <title>Ремесленные задания дешевле 2з — WoW Forever</title>
+  <title>Ремесленные задания и стоимость репутации — WoW Forever</title>
   <style>
     :root { color-scheme: dark; --bg: #111715; --panel: #1a231f; --text: #edf1e9; --muted: #b4bfb4; --gold: #f0cc78; --line: #354238; }
     * { box-sizing: border-box; }
@@ -31,11 +31,12 @@
     label input { accent-color: var(--gold); margin-inline-end: 5px; }
     select { max-width: 100%; padding: .3rem .5rem; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text); font: inherit; }
     .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
-    table { width: 100%; min-width: 710px; border-collapse: collapse; font-size: .94rem; }
+    table { width: 100%; min-width: 930px; border-collapse: collapse; font-size: .94rem; }
     th, td { padding: .6rem .8rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
     th { background: var(--panel); color: var(--gold); }
     .money { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
     .total { color: var(--gold); font-weight: 700; }
+    .profit { color: #a7dfac; }
     .zone-heading th { border-top: 2px solid var(--line); background: #27342c; }
     footer { margin-top: 20px; }
   </style>
@@ -44,8 +45,9 @@
   <main>
     <header>
       <a class="muted" href="../">← WoW Forever: аддоны и команды</a>
-      <h1>Ремесленные задания дешевле 2з</h1>
-      <p>Все ранги и зоны. Сумма — цена именного задания плюс стоимость всех предметов для сдачи.</p>
+      <h1>Ремесленные задания и стоимость репутации</h1>
+      <p>Все именные задания, без лимита по цене. Закупка — цена задания и всех нужных предметов. Чистая стоимость — закупка минус средний возврат из кошелька.</p>
+      <p id="rewards" class="muted"></p>
       <p id="snapshot" class="muted">Загрузка сохранённых цен…</p>
       <p><a href="#shopping">Перейти к таблице покупок</a></p>
     </header>
@@ -63,17 +65,23 @@
           <figcaption class="muted">Восточные королевства · блоки Д–З и Спек из блока А</figcaption>
         </figure>
       </div>
-      <p class="muted">Цветом отмечены районы сдачи, а не границы зон или точные дороги. Нажми на карту, чтобы открыть её крупнее.</p>
+      <p class="muted">На картах отмечены районы восьми маршрутов, не точные дороги. Остальные зоны есть в полном списке. Нажми на карту, чтобы открыть её крупнее.</p>
       <div id="blocks" class="block-grid"></div>
-      <p class="muted">Бери именное задание и товары на один выезд. Принимай задания рядом с получателями. В закупки не входят сдачи с неподтверждённым доступом для Орды: они отмечены в полном списке.</p>
+      <p class="muted">Внутри маршрута выбирай выгодные пары по цене за 100 репутации: брать весь блок необязательно. Сдачи с неподтверждённым доступом для Орды отмечены в полном списке и не входят в закупки.</p>
     </section>
 
     <div class="controls" id="shopping">
       <label for="block-select">Закупка</label>
       <select id="block-select" aria-controls="writs" disabled><option value="">Все задания</option></select>
+      <label for="sort-select">Сортировка</label>
+      <select id="sort-select" aria-controls="writs" disabled>
+        <option value="per100">Дешевле за 100 репутации</option>
+        <option value="total">Дешевле купить</option>
+      </select>
       <label><input id="group-by-location" type="checkbox" aria-controls="writs" disabled> Группировать по локации</label>
       <span id="order" class="muted" aria-live="polite"></span>
     </div>
+    <p class="muted">Цена за 100 реп. = чистая стоимость ÷ награда в репутации × 100. Минус — ожидаемый заработок. Репутация за 1з показана, когда есть чистый расход. Строки без полной цены идут в конце.</p>
     <div id="results" class="table-wrap" role="region" aria-label="Таблица ремесленных заданий" tabindex="0" hidden>
       <table id="writs" aria-label="Задания и цены">
         <thead>
@@ -83,7 +91,9 @@
             <th scope="col">Куда сдавать</th>
             <th scope="col" class="money">Задание</th>
             <th scope="col" class="money">Предметы</th>
-            <th scope="col" class="money">Сумма</th>
+            <th scope="col" class="money">Закупка</th>
+            <th scope="col" class="money">После возврата</th>
+            <th scope="col" class="money">За 100 реп.</th>
           </tr>
         </thead>
       </table>
@@ -91,7 +101,7 @@
     <p id="error" role="status" hidden>Не удалось загрузить таблицу. <a href="./data.json">Открыть файл данных</a>.</p>
     <noscript><p>Для списков закупки и таблицы нужен JavaScript. <a href="./data.json">Открыть файл данных</a>.</p></noscript>
     <footer>
-      <p>Цены из сохранения Auctionator, не из живого аукциона. Перед выкупом проверь наличие лотов и итог за всё требуемое количество.</p>
+      <p>Цены Auctionator сверены с наблюдениями Naowh за время скана. Это не живой аукцион: перед выкупом проверь лоты и итог за всё количество. Возврат из кошелька — средний, а не гарантированный.</p>
       <p>Карты перелётов World of Warcraft: Forever © Blizzard Entertainment, Inc. Неофициальные отметки поверх игровых карт.</p>
     </footer>
   </main>
@@ -99,41 +109,56 @@
     const table = document.querySelector('#writs');
     const group = document.querySelector('#group-by-location');
     const blockSelect = document.querySelector('#block-select');
+    const sortSelect = document.querySelector('#sort-select');
     const order = document.querySelector('#order');
     const collator = new Intl.Collator('ru');
-    const rep = { Подмастерье: 75, Умелец: 125, Искусник: 200 };
+    const integer = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
+    const rewards = {
+      Подмастерье: { rep: 75, refund: 3490 },
+      Умелец: { rep: 125, refund: 7507 },
+      Искусник: { rep: 200, refund: 15179 }
+    };
     const blocks = [
       { id: 'south', mark: 'А', color: '#f5c659', name: 'Танарис и корабль к Спеку',
         zones: ['Силитус', "Кратер Ун'Горо", 'Танарис', 'Лесоречье'],
-        route: 'Силитус → Укрытие Маршалла (3 сдачи) → Торва у юго-восточного выезда → Прибамбасск (3) → корабль из Порта Картеля (69 / 23) → Спек (4). Силитус можно пропустить: там одна сдача.' },
+        route: 'Силитус → Укрытие Маршалла → Торва у юго-восточного выезда → Прибамбасск → корабль из Порта Картеля (69 / 23) → Спек.' },
       { id: 'north', mark: 'Б', color: '#71c6ff', name: 'Лунная поляна и Осквернённый лес',
         zones: ['Лунная поляна', 'Оскверненный лес'],
-        route: 'Лунная поляна (3 сдачи) → перелёт к Заставе Отравленной Крови → Бесёнок → четыре сдачи рядом с Изумрудным святилищем (51 / 82). Для короткой закупки бери только эти четыре.' },
+        route: 'Лунная поляна → перелёт к Заставе Отравленной Крови → Бесёнок → Изумрудное святилище (51 / 82). Для короткой закупки бери сдачи у святилища.' },
       { id: 'west', mark: 'В', color: '#ff8b89', name: 'Запад Калимдора',
         zones: ['Ясеневый лес', 'Когтистые горы', 'Пустоши', 'Фералас'],
-        route: 'Ясеневый лес → Когтистые горы → Пустоши → Фералас. В Пустошах у Биббли две сдачи, в Фераласе у Рарула тоже две.' },
+        route: 'Ясеневый лес → Когтистые горы → Пустоши → Фералас. В Пустошах несколько сдач у Биббли, в Фераласе — у Рарула.' },
       { id: 'needles', mark: 'Г', color: '#c2a4ff', name: 'Пылевые топи и Тысяча Игл',
         zones: ['Пылевые топи', 'Тысяча Игл'],
-        route: 'Пылевые топи → Застава Вольный Ветер → гоночная трасса (77–80 / 76). На трассе все четыре получателя рядом.' },
+        route: 'Пылевые топи → Застава Вольный Ветер → гоночная трасса (77–80 / 76). Сдачи на трассе удобно объединить.' },
       { id: 'coast', mark: 'Д', color: '#7adb92', name: 'Тернистая долина и Сумеречный лес',
         zones: ['Тернистая долина', 'Сумеречный лес'],
-        route: 'Пиратская бухта → по дороге на север Тернистой долины → Сумеречный лес. В Пиратской бухте три сдачи, у Кзикса четыре; ящик находится отдельно к западу.' },
+        route: 'Пиратская бухта → по дороге на север Тернистой долины → Сумеречный лес. Несколько сдач у Кзикса на востоке; ящик находится отдельно к западу.' },
       { id: 'pass', mark: 'Е', color: '#ff9b60', name: 'От Каменора до Каргата',
         zones: ['Болото Печали', 'Пылающие степи', 'Тлеющее ущелье', 'Бесплодные земли'],
-        route: 'Болото Печали → Пылающие степи → Тлеющее ущелье → Бесплодные земли. Между зонами можно лететь; у лагеря Братства Тория (38 / 27) две сдачи рядом.' },
+        route: 'Болото Печали → Пылающие степи → Тлеющее ущелье → Бесплодные земли. Между зонами можно лететь; у лагеря Братства Тория (38 / 27) несколько сдач рядом.' },
       { id: 'bridge', mark: 'Ж', color: '#66ddd2', name: 'Арати, Болотина и Внутренние земли',
         zones: ['Нагорье Арати', 'Болотина', 'Внутренние земли'],
-        route: 'Павший Молот → Элис → Муггол → мост Тандол → Киккль (50 / 38, пять сдач). Рапсода на западе Внутренних земель лучше добавить по пути из Хилсбрада или оставить на другой выезд.' },
+        route: 'Павший Молот → Элис → Муггол → мост Тандол → Киккль (50 / 38). Сдачи на западе Внутренних земель лучше добавить по пути из Хилсбрада или оставить на другой выезд.' },
       { id: 'plague', mark: 'З', color: '#eea3d8', name: 'От Хилсбрада до Чумных земель',
         zones: ['Предгорья Хилсбрада', 'Альтеракские горы', 'Западные Чумные земли', 'Восточные Чумные земли'],
-        route: 'Хилсбрад → Альтерак → Западные → Восточные Чумные земли. В Альтераке пять сдач у Алана и Ма’люта; Адон на севере Восточных Чумных — отдельный крюк.' }
+        route: 'Хилсбрад → Альтерак → Западные → Восточные Чумные земли. В Альтераке начни с Алана и Ма’люта; Адон на севере Восточных Чумных — отдельный крюк.' }
     ];
 
     function money(copper) {
+      if (copper === null) return '—';
+      const sign = copper < 0 ? '−' : '';
+      copper = Math.round(Math.abs(copper));
       const gold = Math.floor(copper / 10000);
       const silver = Math.floor(copper / 100) % 100;
       const coins = copper % 100;
-      return [gold ? `${gold}з` : '', silver ? `${silver}с` : '', coins ? `${coins}м` : ''].filter(Boolean).join(' ') || '0м';
+      return sign + ([gold ? `${gold}з` : '', silver ? `${silver}с` : '', coins ? `${coins}м` : ''].filter(Boolean).join(' ') || '0м');
+    }
+
+    function withEconomics(entry) {
+      const { rep, refund } = rewards[entry.tier];
+      const net = entry.total === null ? null : entry.total - refund;
+      return { ...entry, rep, refund, net, per100: net === null ? null : net * 100 / rep };
     }
 
     function shoppingRows(entries, block) {
@@ -150,6 +175,7 @@
     function priceCell(amount, description, total = false) {
       const cell = node('td', money(amount));
       cell.className = total ? 'money total' : 'money';
+      if (amount < 0) cell.classList.add('profit');
       if (description) cell.append(node('small', description));
       return cell;
     }
@@ -167,14 +193,20 @@
       details.append(requested);
       item.append(writ, details);
 
-      const place = node('td', entry.location);
+      const place = node('td', entry.location || 'Место сдачи не подтверждено');
       const coords = Number.isFinite(entry.x) && Number.isFinite(entry.y)
         ? ` · ${entry.x.toLocaleString('ru-RU')} / ${entry.y.toLocaleString('ru-RU')}` : '';
       if (entry.npc || coords) place.append(node('small', (entry.npc || '') + coords));
 
-      row.append(item, node('td', entry.tier), place, priceCell(entry.writPrice),
-        priceCell(entry.qty * entry.unitPrice, entry.qty > 1 ? `${entry.qty} × ${money(entry.unitPrice)}` : ''),
-        priceCell(entry.total, null, true));
+      const rank = node('td', entry.tier);
+      rank.append(node('small', `+${entry.rep} реп.`));
+      const itemSubtotal = entry.unitPrice === null ? null : entry.qty * entry.unitPrice;
+      const rate = entry.net > 0 ? `${integer.format(entry.rep * 10000 / entry.net)} реп. за 1з`
+        : entry.net === 0 ? 'Окупается' : entry.net < 0 ? 'В плюс' : '';
+      row.append(item, rank, place, priceCell(entry.writPrice),
+        priceCell(itemSubtotal, entry.qty > 1 && itemSubtotal !== null ? `${entry.qty} × ${money(entry.unitPrice)}` : ''),
+        priceCell(entry.total), priceCell(entry.net, `Кошелёк: ${money(entry.refund)}`),
+        priceCell(entry.per100, rate, true));
       return row;
     }
 
@@ -183,19 +215,20 @@
       if (!group.checked) {
         const body = table.createTBody();
         for (const entry of entries) body.append(rowFor(entry));
-        order.textContent = `Пар: ${entries.length} · от меньшей суммы к большей`;
+        order.textContent = `Заданий: ${entries.length}`;
         return;
       }
 
       const zones = new Map();
       for (const entry of entries) {
-        if (!zones.has(entry.location)) zones.set(entry.location, []);
-        zones.get(entry.location).push(entry);
+        const zone = entry.location || 'Место сдачи не подтверждено';
+        if (!zones.has(zone)) zones.set(zone, []);
+        zones.get(zone).push(entry);
       }
       for (const [location, rows] of [...zones].sort(([a], [b]) => collator.compare(a, b))) {
         const body = table.createTBody();
         const heading = node('th', `${location} · ${rows.length}`);
-        heading.colSpan = 6;
+        heading.colSpan = 8;
         heading.scope = 'rowgroup';
         const row = node('tr', '');
         row.className = 'zone-heading';
@@ -203,7 +236,7 @@
         body.append(row);
         for (const entry of rows) body.append(rowFor(entry));
       }
-      order.textContent = `Пар: ${entries.length} · внутри каждой локации от меньшей суммы к большей`;
+      order.textContent = `Заданий: ${entries.length} · сортировка внутри локаций`;
     }
 
     function showBlocks(entries, redraw) {
@@ -222,8 +255,10 @@
         const badge = node('span', block.mark);
         badge.className = 'badge';
         title.prepend(badge);
-        const total = rows.reduce((sum, entry) => sum + entry.total, 0);
-        const reputation = rows.reduce((sum, entry) => sum + (rep[entry.tier] || 0), 0);
+        const priced = rows.filter(entry => entry.total !== null);
+        const total = priced.reduce((sum, entry) => sum + entry.total, 0);
+        const net = priced.reduce((sum, entry) => sum + entry.net, 0);
+        const reputation = rows.reduce((sum, entry) => sum + entry.rep, 0);
         const slots = new Set(rows.flatMap(entry => [entry.writId, entry.itemId])).size;
         const link = node('a', 'Показать закупку');
         link.href = '#shopping';
@@ -232,7 +267,10 @@
           redraw();
         });
         card.append(title, node('p', block.route),
-          node('p', `Пар: ${rows.length} · ${money(total)} · до +${reputation} реп. · от ${slots} мест в сумках`), link);
+          node('p', `Заданий: ${rows.length} · до +${reputation} реп. · от ${slots} мест в сумках`),
+          node('p', priced.length
+            ? `Закупка: ${money(total)} · после возврата: ${money(net)}${priced.length !== rows.length ? ` (для ${priced.length} из ${rows.length})` : ''}`
+            : 'Нет полной цены ни для одного задания в блоке.'), link);
         cards.append(card);
       }
     }
@@ -241,26 +279,39 @@
       const response = await fetch('./data.json', { cache: 'no-cache' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
-      const entries = data.rows.sort((a, b) => a.total - b.total || collator.compare(a.item, b.item) || a.writId - b.writId);
+      const entries = data.rows.map(withEconomics);
       const date = new Intl.DateTimeFormat('ru-RU', {
-        timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
-      }).format(new Date(data.savedAt));
+        timeZone: 'Europe/Moscow', day: 'numeric', month: 'long', year: 'numeric'
+      });
+      const time = new Intl.DateTimeFormat('ru-RU', {
+        timeZone: 'Europe/Moscow', hour: '2-digit', minute: '2-digit', second: '2-digit'
+      });
+      const started = new Date(data.scanStartedAt);
+      const saved = new Date(data.savedAt);
+      document.querySelector('#rewards').textContent = 'Репутация и средний кошелёк: ' +
+        Object.entries(rewards).map(([tier, { rep, refund }]) => `${tier} +${rep} / ${money(refund)}`).join(' · ');
       document.querySelector('#snapshot').textContent =
-        `${data.market} · сохранение ${date} МСК. Пар дешевле ${money(data.priceLimit)}: ${entries.length}. ` +
-        `Цены за день снимка на обе позиции: ${data.pricedCount} из ${data.candidateCount} заданий.`;
+        `${data.market} · ${date.format(saved)}, скан с ${time.format(started)}, сохранение ${time.format(saved)} МСК. ` +
+        `Полная цена: ${data.pricedCount} из ${data.candidateCount} заданий.`;
       if (!entries.length) {
-        order.textContent = 'Пар дешевле лимита в этом сохранении нет.';
+        order.textContent = 'Список заданий пуст.';
         return;
       }
       group.disabled = false;
       blockSelect.disabled = false;
+      sortSelect.disabled = false;
       const redraw = () => {
         const chosen = blocks.find(block => block.id === blockSelect.value);
-        render(chosen ? shoppingRows(entries, chosen) : entries);
+        const rows = chosen ? shoppingRows(entries, chosen) : [...entries];
+        const key = sortSelect.value;
+        rows.sort((a, b) => (a[key] ?? Infinity) - (b[key] ?? Infinity) ||
+          collator.compare(a.item, b.item) || a.writId - b.writId);
+        render(rows);
       };
       showBlocks(entries, redraw);
       group.addEventListener('change', redraw);
       blockSelect.addEventListener('change', redraw);
+      sortSelect.addEventListener('change', redraw);
       redraw();
       document.querySelector('#results').hidden = false;
     }
