@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Ремесленные задания WoW Forever дешевле двух золотых. Цена задания и всех нужных предметов, сортировка по цене и группировка по зоне.">
+  <meta name="description" content="Ремесленные задания WoW Forever дешевле двух золотых: карты маршрутов, блоки закупки и цены.">
   <meta name="color-scheme" content="dark">
   <title>Ремесленные задания дешевле 2з — WoW Forever</title>
   <style>
@@ -14,12 +14,22 @@
     h1 { margin: .45em 0; color: var(--gold); font-size: clamp(29px, 5vw, 43px); line-height: 1.15; }
     p { margin: 0 0 12px; }
     a { color: var(--gold); text-underline-offset: 3px; }
-    a:focus-visible, input:focus-visible, .table-wrap:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
+    a:focus-visible, input:focus-visible, select:focus-visible, .table-wrap:focus-visible { outline: 2px solid var(--gold); outline-offset: 3px; }
     small, .muted, footer { color: var(--muted); font-size: .88rem; }
     small { display: block; }
+    .map-grid, .block-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: .9rem; }
+    figure { margin: 0; }
+    figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+    figcaption { margin-top: .3rem; }
+    .block-grid { margin-top: 16px; }
+    .block { padding: .8rem 1rem; border: 1px solid var(--line); border-left: 4px solid var(--block); border-radius: 8px; background: var(--panel); }
+    .block h3 { margin: 0 0 .4rem; }
+    .block p { margin-bottom: .45rem; }
+    .badge { display: inline-block; min-width: 1.65rem; margin-inline-end: .4rem; border-radius: 4px; background: var(--block); color: #141816; text-align: center; }
     .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.2rem; margin: 20px 0 12px; }
     label { cursor: pointer; }
     label input { accent-color: var(--gold); margin-inline-end: 5px; }
+    select { max-width: 100%; padding: .3rem .5rem; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text); font: inherit; }
     .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
     table { width: 100%; min-width: 710px; border-collapse: collapse; font-size: .94rem; }
     th, td { padding: .6rem .8rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -37,9 +47,30 @@
       <h1>Ремесленные задания дешевле 2з</h1>
       <p>Все ранги и зоны. Сумма — цена именного задания плюс стоимость всех предметов для сдачи.</p>
       <p id="snapshot" class="muted">Загрузка сохранённых цен…</p>
+      <p><a href="#shopping">Перейти к таблице покупок</a></p>
     </header>
 
-    <div class="controls">
+    <section aria-labelledby="block-heading">
+      <h2 id="block-heading">Блоки закупки и сдачи</h2>
+      <p>Варианты для ежедневных выездов Орды. Начни с блока <strong>Б</strong> для компактного выезда из Оргриммара. Если идёшь через Ун’Горо и Танарис, бери блок <strong>А</strong>: до Спека можно доплыть напрямую.</p>
+      <div class="map-grid">
+        <figure>
+          <a href="./kalimdor-map.svg"><img src="./kalimdor-map.svg" alt="Карта Калимдора с цветными блоками А, Б, В и Г"></a>
+          <figcaption class="muted">Калимдор · блоки А–Г</figcaption>
+        </figure>
+        <figure>
+          <a href="./eastern-kingdoms-map.svg"><img src="./eastern-kingdoms-map.svg" alt="Карта Восточных королевств с блоками Д, Е, Ж и З и продолжением блока А в Лесоречье"></a>
+          <figcaption class="muted">Восточные королевства · блоки Д–З и Спек из блока А</figcaption>
+        </figure>
+      </div>
+      <p class="muted">Цветом отмечены районы сдачи, а не границы зон или точные дороги. Нажми на карту, чтобы открыть её крупнее.</p>
+      <div id="blocks" class="block-grid"></div>
+      <p class="muted">Бери именное задание и товары на один выезд. Принимай задания рядом с получателями. В закупки не входят сдачи с неподтверждённым доступом для Орды: они отмечены в полном списке.</p>
+    </section>
+
+    <div class="controls" id="shopping">
+      <label for="block-select">Закупка</label>
+      <select id="block-select" aria-controls="writs" disabled><option value="">Все задания</option></select>
       <label><input id="group-by-location" type="checkbox" aria-controls="writs" disabled> Группировать по локации</label>
       <span id="order" class="muted" aria-live="polite"></span>
     </div>
@@ -58,20 +89,56 @@
       </table>
     </div>
     <p id="error" role="status" hidden>Не удалось загрузить таблицу. <a href="./data.json">Открыть файл данных</a>.</p>
-    <noscript><p>Для переключения группировки нужен JavaScript. <a href="./data.json">Открыть файл данных</a>.</p></noscript>
-    <footer><p>Цены из сохранения Auctionator, не из живого аукциона. Перед выкупом проверь наличие лотов и итог за всё требуемое количество.</p></footer>
+    <noscript><p>Для списков закупки и таблицы нужен JavaScript. <a href="./data.json">Открыть файл данных</a>.</p></noscript>
+    <footer>
+      <p>Цены из сохранения Auctionator, не из живого аукциона. Перед выкупом проверь наличие лотов и итог за всё требуемое количество.</p>
+      <p>Карты перелётов World of Warcraft: Forever © Blizzard Entertainment, Inc. Неофициальные отметки поверх игровых карт.</p>
+    </footer>
   </main>
   <script>
     const table = document.querySelector('#writs');
     const group = document.querySelector('#group-by-location');
+    const blockSelect = document.querySelector('#block-select');
     const order = document.querySelector('#order');
     const collator = new Intl.Collator('ru');
+    const rep = { Подмастерье: 75, Умелец: 125, Искусник: 200 };
+    const blocks = [
+      { id: 'south', mark: 'А', color: '#f5c659', name: 'Танарис и корабль к Спеку',
+        zones: ['Силитус', "Кратер Ун'Горо", 'Танарис', 'Лесоречье'],
+        route: 'Силитус → Укрытие Маршалла (3 сдачи) → Торва у юго-восточного выезда → Прибамбасск (3) → корабль из Порта Картеля (69 / 23) → Спек (4). Силитус можно пропустить: там одна сдача.' },
+      { id: 'north', mark: 'Б', color: '#71c6ff', name: 'Лунная поляна и Осквернённый лес',
+        zones: ['Лунная поляна', 'Оскверненный лес'],
+        route: 'Лунная поляна (3 сдачи) → перелёт к Заставе Отравленной Крови → Бесёнок → четыре сдачи рядом с Изумрудным святилищем (51 / 82). Для короткой закупки бери только эти четыре.' },
+      { id: 'west', mark: 'В', color: '#ff8b89', name: 'Запад Калимдора',
+        zones: ['Ясеневый лес', 'Когтистые горы', 'Пустоши', 'Фералас'],
+        route: 'Ясеневый лес → Когтистые горы → Пустоши → Фералас. В Пустошах у Биббли две сдачи, в Фераласе у Рарула тоже две.' },
+      { id: 'needles', mark: 'Г', color: '#c2a4ff', name: 'Пылевые топи и Тысяча Игл',
+        zones: ['Пылевые топи', 'Тысяча Игл'],
+        route: 'Пылевые топи → Застава Вольный Ветер → гоночная трасса (77–80 / 76). На трассе все четыре получателя рядом.' },
+      { id: 'coast', mark: 'Д', color: '#7adb92', name: 'Тернистая долина и Сумеречный лес',
+        zones: ['Тернистая долина', 'Сумеречный лес'],
+        route: 'Пиратская бухта → по дороге на север Тернистой долины → Сумеречный лес. В Пиратской бухте три сдачи, у Кзикса четыре; ящик находится отдельно к западу.' },
+      { id: 'pass', mark: 'Е', color: '#ff9b60', name: 'От Каменора до Каргата',
+        zones: ['Болото Печали', 'Пылающие степи', 'Тлеющее ущелье', 'Бесплодные земли'],
+        route: 'Болото Печали → Пылающие степи → Тлеющее ущелье → Бесплодные земли. Между зонами можно лететь; у лагеря Братства Тория (38 / 27) две сдачи рядом.' },
+      { id: 'bridge', mark: 'Ж', color: '#66ddd2', name: 'Арати, Болотина и Внутренние земли',
+        zones: ['Нагорье Арати', 'Болотина', 'Внутренние земли'],
+        route: 'Павший Молот → Элис → Муггол → мост Тандол → Киккль (50 / 38, пять сдач). Рапсода на западе Внутренних земель лучше добавить по пути из Хилсбрада или оставить на другой выезд.' },
+      { id: 'plague', mark: 'З', color: '#eea3d8', name: 'От Хилсбрада до Чумных земель',
+        zones: ['Предгорья Хилсбрада', 'Альтеракские горы', 'Западные Чумные земли', 'Восточные Чумные земли'],
+        route: 'Хилсбрад → Альтерак → Западные → Восточные Чумные земли. В Альтераке пять сдач у Алана и Ма’люта; Адон на севере Восточных Чумных — отдельный крюк.' }
+    ];
 
     function money(copper) {
       const gold = Math.floor(copper / 10000);
       const silver = Math.floor(copper / 100) % 100;
       const coins = copper % 100;
       return [gold ? `${gold}з` : '', silver ? `${silver}с` : '', coins ? `${coins}м` : ''].filter(Boolean).join(' ') || '0м';
+    }
+
+    function shoppingRows(entries, block) {
+      return entries.filter(entry => block.zones.includes(entry.location) &&
+        !entry.npc?.includes('доступность для Орды не подтверждена'));
     }
 
     function node(tag, value) {
@@ -116,7 +183,7 @@
       if (!group.checked) {
         const body = table.createTBody();
         for (const entry of entries) body.append(rowFor(entry));
-        order.textContent = 'От меньшей суммы к большей';
+        order.textContent = `Пар: ${entries.length} · от меньшей суммы к большей`;
         return;
       }
 
@@ -136,7 +203,38 @@
         body.append(row);
         for (const entry of rows) body.append(rowFor(entry));
       }
-      order.textContent = 'Внутри каждой локации — от меньшей суммы к большей';
+      order.textContent = `Пар: ${entries.length} · внутри каждой локации от меньшей суммы к большей`;
+    }
+
+    function showBlocks(entries, redraw) {
+      const cards = document.querySelector('#blocks');
+      for (const block of blocks) {
+        const rows = shoppingRows(entries, block);
+        if (!rows.length) continue;
+        const option = node('option', `${block.mark} · ${block.name}`);
+        option.value = block.id;
+        blockSelect.append(option);
+
+        const card = node('article', '');
+        card.className = 'block';
+        card.style.setProperty('--block', block.color);
+        const title = node('h3', block.name);
+        const badge = node('span', block.mark);
+        badge.className = 'badge';
+        title.prepend(badge);
+        const total = rows.reduce((sum, entry) => sum + entry.total, 0);
+        const reputation = rows.reduce((sum, entry) => sum + (rep[entry.tier] || 0), 0);
+        const slots = new Set(rows.flatMap(entry => [entry.writId, entry.itemId])).size;
+        const link = node('a', 'Показать закупку');
+        link.href = '#shopping';
+        link.addEventListener('click', () => {
+          blockSelect.value = block.id;
+          redraw();
+        });
+        card.append(title, node('p', block.route),
+          node('p', `Пар: ${rows.length} · ${money(total)} · до +${reputation} реп. · от ${slots} мест в сумках`), link);
+        cards.append(card);
+      }
     }
 
     async function init() {
@@ -155,8 +253,15 @@
         return;
       }
       group.disabled = false;
-      group.addEventListener('change', () => render(entries));
-      render(entries);
+      blockSelect.disabled = false;
+      const redraw = () => {
+        const chosen = blocks.find(block => block.id === blockSelect.value);
+        render(chosen ? shoppingRows(entries, chosen) : entries);
+      };
+      showBlocks(entries, redraw);
+      group.addEventListener('change', redraw);
+      blockSelect.addEventListener('change', redraw);
+      redraw();
       document.querySelector('#results').hidden = false;
     }
 
