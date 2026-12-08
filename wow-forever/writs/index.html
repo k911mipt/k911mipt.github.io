@@ -29,7 +29,8 @@
     .controls { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1.2rem; margin: 20px 0 12px; }
     label { cursor: pointer; }
     label input { accent-color: var(--gold); margin-inline-end: 5px; }
-    select { max-width: 100%; padding: .3rem .5rem; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text); font: inherit; }
+    select, #silver-limit { max-width: 100%; padding: .3rem .5rem; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--text); font: inherit; }
+    #silver-limit { width: 7em; }
     .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 9px; }
     table { width: 100%; min-width: 930px; border-collapse: collapse; font-size: .94rem; }
     th, td { padding: .6rem .8rem; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -78,10 +79,13 @@
         <option value="per100">Дешевле за 100 репутации</option>
         <option value="total">Дешевле купить</option>
       </select>
+      <label>Макс. серебра за 100 реп.
+        <input id="silver-limit" type="text" inputmode="decimal" placeholder="Без лимита" aria-controls="writs" disabled>
+      </label>
       <label><input id="group-by-location" type="checkbox" aria-controls="writs" disabled> Группировать по локации</label>
       <span id="order" class="muted" aria-live="polite"></span>
     </div>
-    <p class="muted">Цена за 100 реп. = чистая стоимость ÷ награда в репутации × 100. Минус — ожидаемый заработок. Репутация за 1з показана, когда есть чистый расход. Строки без полной цены идут в конце.</p>
+    <p class="muted">Цена за 100 реп. = чистая стоимость ÷ награда в репутации × 100. Минус — ожидаемый заработок. Порог применяется к цене после возврата; задания без полной цены при этом скрываются.</p>
     <div id="results" class="table-wrap" role="region" aria-label="Таблица ремесленных заданий" tabindex="0" hidden>
       <table id="writs" aria-label="Задания и цены">
         <thead>
@@ -110,6 +114,7 @@
     const group = document.querySelector('#group-by-location');
     const blockSelect = document.querySelector('#block-select');
     const sortSelect = document.querySelector('#sort-select');
+    const silverLimit = document.querySelector('#silver-limit');
     const order = document.querySelector('#order');
     const collator = new Intl.Collator('ru');
     const integer = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 0 });
@@ -212,10 +217,12 @@
 
     function render(entries) {
       for (const body of [...table.tBodies]) body.remove();
+      order.textContent = entries.length
+        ? `Заданий: ${entries.length}${group.checked ? ' · сортировка внутри локаций' : ''}`
+        : 'Нет заданий по выбранным фильтрам.';
       if (!group.checked) {
         const body = table.createTBody();
         for (const entry of entries) body.append(rowFor(entry));
-        order.textContent = `Заданий: ${entries.length}`;
         return;
       }
 
@@ -236,7 +243,6 @@
         body.append(row);
         for (const entry of rows) body.append(rowFor(entry));
       }
-      order.textContent = `Заданий: ${entries.length} · сортировка внутри локаций`;
     }
 
     function showBlocks(entries, redraw) {
@@ -300,18 +306,29 @@
       group.disabled = false;
       blockSelect.disabled = false;
       sortSelect.disabled = false;
+      silverLimit.disabled = false;
       const redraw = () => {
         const chosen = blocks.find(block => block.id === blockSelect.value);
-        const rows = chosen ? shoppingRows(entries, chosen) : [...entries];
+        let rows = chosen ? shoppingRows(entries, chosen) : [...entries];
+        const text = silverLimit.value.trim();
+        const limit = Number(text.replace(',', '.'));
+        const valid = !text || (/^-?\d+(?:[.,]\d*)?$/.test(text) && Number.isFinite(limit));
+        silverLimit.setAttribute('aria-invalid', String(!valid));
+        if (text && valid) {
+          // Copper per reputation equals silver per 100 reputation.
+          rows = rows.filter(entry => entry.net !== null && entry.net / entry.rep <= limit);
+        }
         const key = sortSelect.value;
         rows.sort((a, b) => (a[key] ?? Infinity) - (b[key] ?? Infinity) ||
           collator.compare(a.item, b.item) || a.writId - b.writId);
         render(rows);
+        if (!valid) order.textContent = 'Введи число, например 25 или 25,5.';
       };
       showBlocks(entries, redraw);
       group.addEventListener('change', redraw);
       blockSelect.addEventListener('change', redraw);
       sortSelect.addEventListener('change', redraw);
+      silverLimit.addEventListener('input', redraw);
       redraw();
       document.querySelector('#results').hidden = false;
     }
